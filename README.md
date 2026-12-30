@@ -4,6 +4,8 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin tha
 
 ![Camera button, draft attachment and mark-up window](docs/preview.svg)
 
+English | [简体中文](README.zh.md)
+
 ## Features
 
 - **Region capture** with a full-screen selection overlay on Windows (frozen desktop frame, drag to select)
@@ -49,6 +51,19 @@ Shortcuts (in-app layer): `Esc` cancel · `Ctrl/⌘+Z` undo.
 - **Host half** (`index.js`): registers the `/screenshot` command. Windows captures the virtual screen and shows a WinForms selector with an annotation overlay; macOS shells out to `screencapture`. The PNG is written into the session workspace and its path is returned.
 - **Client half** (`client.js`): the camera button runs the command on desktop, or uses `getDisplayMedia` in a browser, then reads the bytes back (`workspaceFiles.readBytes`), opens the mark-up dialog, and attaches the result to the composer draft via `conversation.createDrafts` + `inputActions.addAttachments`.
 - The temporary workspace file (`dsh-screenshot-*.png`) is deleted 60 seconds after capture.
+
+## Repository layout
+
+```
+.
+├── index.js              # Host half: the /screenshot command and the per-platform capture
+├── client.js             # Client half: camera button, in-app mark-up layer, attachment wiring
+├── package.json          # Bundle manifest and client dependency injection
+├── cordis.patch.yml      # Cordis patch configuration for the bundle
+├── icon.svg              # Plugin icon
+├── locale/               # Plugin detail-page copy (zh/en)
+└── docs/                 # Install guides, plugin detail, preview art
+```
 
 ## License
 
