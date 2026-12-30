@@ -1,0 +1,28 @@
+{
+  "name": "@local/screenshot-capture",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Adds a screenshot button to the composer that captures a screen region and opens an in-app mark-up layer (rectangle, arrow, ellipse, pen, text) before attaching the frame to the draft.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "docs", "icon.svg"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-workspace-files",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  }
+}

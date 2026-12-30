@@ -1,0 +1,5 @@
+# The screenshot button lives in the browser half of this bundle; the Host
+# contributes no rows beyond the package entry the client graph reads.
+- insert:
+    - id: screenshot-capture
+      name: '@local/screenshot-capture'

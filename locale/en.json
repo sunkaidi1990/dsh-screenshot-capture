@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Screenshot capture and annotate",
+    "description": "Adds a camera button to the message composer. Click it, select a screen region, then mark the shot up in the \"Mark up screenshot\" window with rectangles, arrows, ellipses, freehand strokes, or text before adding it to the composer attachments (never sent automatically). The macOS desktop build uses the system's interactive region picker and the browser build uses the system screen picker; both share the same in-app mark-up layer. Esc cancels; run /screenshot full for the whole screen.",
+    "detail": "docs/DETAIL.md"
+  }
+}
