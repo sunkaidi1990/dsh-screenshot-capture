@@ -443,6 +443,17 @@ window.__ModuleLoader__.load({
         if (noteTimer.current !== null) clearTimeout(noteTimer.current);
         noteTimer.current = setTimeout(() => { noteTimer.current = null; setNote(null); }, 4000);
       }, []);
+      /** Attach the (possibly marked-up) frame to the composer's draft. */
+      const attach = useCallback((file) => {
+        const conversation = pluginCtx.get('conversation');
+        const drafts = conversation.createDrafts(sessionId, [file], ordinary);
+        const ids = drafts.map((draft) => draft.id);
+        if (!inputActions || !inputActions.addAttachments(ids)) {
+          conversation.releaseDraftAttachments(drafts);
+          throw failure('refused');
+        }
+        announce(translate('added'));
+      }, [ordinary, sessionId, inputActions, translate, announce]);
       const onClick = useCallback(async () => {
         if (busy) return;
         setBusy(true);
@@ -477,13 +488,25 @@ window.__ModuleLoader__.load({
               announce(result.text || translate('failed'));
               return;
             }
+            // `SCREENSHOT_READY annotated <path>` means the Windows overlay
+            // already drew on the shot; a plain path still needs this client's
+            // own mark-up layer.
+            const annotated = /^annotated\s/.test(marker[1]);
+            const filePath = marker[1].replace(/^annotated\s+/, '').trim();
             const files = remote.workspaceFiles;
             if (!files || typeof files.readBytes !== 'function') throw failure('failed');
-            // The remote takes the path as a plain string, not an object.
-            const read = await files.readBytes(sessionId, marker[1].trim(), {}, undefined);
-            if (!read || !read.ok) throw failure('failed');
+            // WorkspaceLocation is an object ({ path }); the file must sit inside
+            // the session's authorized workspace root, which the Host wrote to.
+            const read = await files.readBytes(sessionId, { path: filePath }, {}, new AbortController().signal);
+            if (!read || !read.ok) {
+              const err = read && read.error;
+              throw failure('read failed: ' + ((err && (err.message || err.code)) || 'unknown error'));
+            }
             const bytes = new Uint8Array(read.value.data);
             file = new File([bytes], 'screenshot.png', { type: 'image/png' });
+            // An already-annotated shot goes straight to the composer; only a
+            // raw frame opens the mark-up dialog.
+            if (annotated) { attach(file); return; }
           } else {
             file = await captureFrame();
           }
@@ -503,18 +526,7 @@ window.__ModuleLoader__.load({
         } finally {
           setBusy(false);
         }
-      }, [busy, ordinary, sessionId, inputActions, translate, announce]);
-      /** Attach the (possibly marked-up) frame to the composer's draft. */
-      const attach = useCallback((file) => {
-        const conversation = pluginCtx.get('conversation');
-        const drafts = conversation.createDrafts(sessionId, [file], ordinary);
-        const ids = drafts.map((draft) => draft.id);
-        if (!inputActions || !inputActions.addAttachments(ids)) {
-          conversation.releaseDraftAttachments(drafts);
-          throw failure('refused');
-        }
-        announce(translate('added'));
-      }, [ordinary, sessionId, inputActions, translate, announce]);
+      }, [busy, ordinary, sessionId, inputActions, translate, announce, attach]);
       /** Close the mark-up layer without attaching anything. */
       const dismiss = useCallback(() => {
         setShot((current) => {

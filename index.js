@@ -454,29 +454,32 @@ function powershell(script, args) {
 
 /**
  * Capture the current desktop into PNG bytes.
- * @returns the PNG bytes.
+ * @returns the PNG bytes and whether they already carry annotations.
  */
 async function captureScreen() {
-  if (process.platform === 'darwin') return macScreencapture(false);
+  if (process.platform === 'darwin') return { data: await macScreencapture(false), annotated: false };
   const stdout = await powershell(CAPTURE_SCRIPT, ['-Command', CAPTURE_SCRIPT]);
   const base64 = stdout.replace(/\s+/g, '');
   if (base64 === '') throw new Error('the capture produced no image');
-  return Buffer.from(base64, 'base64');
+  return { data: Buffer.from(base64, 'base64'), annotated: false };
 }
 
 /**
  * Show the region selector and return the annotated rectangle as PNG bytes.
- * @returns the cropped and annotated PNG bytes, or null when the user cancels.
+ * @returns the cropped PNG bytes and whether the overlay already annotated
+ * them, or null when the user cancels.
  */
 async function captureRegion() {
-  if (process.platform === 'darwin') return macScreencapture(true);
+  // The macOS system picker cannot draw on the shot, so the client opens its
+  // own mark-up layer; the Windows overlay annotates before it returns.
+  if (process.platform === 'darwin') return { data: await macScreencapture(true), annotated: false };
   const scriptPath = join(tmpdir(), 'dsh-region-snipper-' + process.pid + '-' + randomUUID() + '.ps1');
   writeFileSync(scriptPath, '\uFEFF' + REGION_SCRIPT, 'utf8');
   try {
     const stdout = await powershell(scriptPath, ['-ExecutionPolicy', 'Bypass', '-File', scriptPath]);
     const base64 = stdout.replace(/\s+/g, '');
     if (base64 === '') return null;
-    return Buffer.from(base64, 'base64');
+    return { data: Buffer.from(base64, 'base64'), annotated: true };
   } finally {
     try { unlinkSync(scriptPath); } catch { /* the temporary script is already gone */ }
   }
@@ -526,8 +529,9 @@ export function apply(ctx) {
       handler: async ({ agent, rawInput }) => {
         try {
           const full = rawInput.trim().toLowerCase() === 'full';
-          const data = full ? await captureScreen() : await captureRegion();
-          if (data === null) return { kind: 'error', text: 'Screenshot cancelled' };
+          const capture = full ? await captureScreen() : await captureRegion();
+          if (capture === null) return { kind: 'error', text: 'Screenshot cancelled' };
+          const { data, annotated } = capture;
           const name = 'dsh-screenshot-' + Date.now() + '-' + randomUUID().slice(0, 8) + '.png';
           const path = join(workspaceRootOf(ctx, agent), name);
           writeFileSync(path, data);
@@ -537,7 +541,10 @@ export function apply(ctx) {
             try { unlinkSync(path); } catch { /* the file is already gone */ }
           }, 60000);
           if (typeof cleanup.unref === 'function') cleanup.unref();
-          return { kind: 'success', text: 'SCREENSHOT_READY ' + path };
+          // The marker tells the client whether the shot already carries the
+          // overlay's annotations, so it only opens its own mark-up layer for
+          // platforms whose picker cannot draw.
+          return { kind: 'success', text: 'SCREENSHOT_READY ' + (annotated ? 'annotated ' : '') + path };
         } catch (error) {
           const message = error && error.message ? error.message : String(error);
           return { kind: 'error', text: 'Screenshot failed: ' + message };
